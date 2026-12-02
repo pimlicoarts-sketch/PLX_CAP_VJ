@@ -16,8 +16,9 @@
 //   R1       ：★パネルをキューブにする。押すたびに画面にきれいに並ぶ数へ増えて、一番上まで行くと減っていく（行ったり来たり）
 //              縦長なら 1 → 2 → 6 → 8 → 15 → 18 → 15 → 8 → 6 → 2 → 1 → 2 …
 //   L1       ：★キューブを減らす（0 で平らなパネルに戻る）
-//   L2       ：★パネル（キューブ）の向きを元に戻す（十字キー・□ で回した分と、キューブそれぞれの回転。なめらかに正面へ戻って止まる）
-//              十字キーか □ を押すと、また回り出す
+//   L2       ：★パネル（キューブ）の向きを元に戻す。なめらかに正面へ戻って、ぴったり止まる
+//              戻すもの：十字キー・□・波動拳で回した分 / キューブそれぞれの回転 / TILT（CC#031）・ORBIT（CC#036）/ 画面の回転（左スティック左右・CC#024）
+//              十字キーか □ を押すと、また回り出す（ノブは回すとまた効く）
 //   R2       ：タイルのフィルター（CC#009 と同じ 6 段）を次へ（最後まで行くと「なし」に戻る）
 //   ↑ / ↓    ：★押している間、パネルを縦に回す（X 軸。360度ぐるっと回る）
 //   ← / →    ：★押している間、パネルを横に回す（Y 軸。360度ぐるっと回る）
@@ -474,7 +475,8 @@ int padLastMs = 0;
 // ★波動拳のコマンド
 final int PAD_CMD_MS = 450;             // ★↓ → □ をこの時間（ミリ秒）の中で続けて入れる
 int padCmdDown = -100000, padQcfRight = -100000, padQcfLeft = -100000;
-boolean padRotReturn = false;           // ○ で向きを戻している途中
+boolean padRotReturn = false;           // L2 で向きを戻している途中
+boolean padKaleidoReturn = false;       // L2 で画面の回転（CC#024）を戻している途中（いつもより早く戻す）
 final float PAD_RETURN_EASE = 4.0;      // ★○ で戻る速さ（大きいほど早く戻る）
 
 // 角度を -PI〜PI に収める（ぴったり 0 付近は 0 にして「平ら」に戻す）
@@ -510,7 +512,14 @@ void plxPadUpdate() {
     p3PadRotY -= p3PadRotY * e;
     p3PadVelX = 0;
     p3PadVelY = 0;
-    if (Math.abs(p3PadRotX) < 0.002f && Math.abs(p3PadRotY) < 0.002f) { p3PadRotX = 0; p3PadRotY = 0; padRotReturn = false; }
+    if (Math.abs(p3PadRotX) < 0.002f) p3PadRotX = 0;
+    if (Math.abs(p3PadRotY) < 0.002f) p3PadRotY = 0;
+    // ★2026-12-02 全部が正面に戻り切るまで続ける（十字キーの分だけ先に終わって、ほかが残らないように）
+    if (p3PadRotX == 0 && p3PadRotY == 0 && p3TurnX == p3TurnTX && p3TurnY == p3TurnTY
+        && p3TurnTX == 0 && p3TurnTY == 0 && Math.abs(p3OrbitAngle) < 0.0005f && Math.abs(p3TiltNow) < 0.0005f) {
+      p3TiltNow = 0; p3OrbitAngle = 0; p3OrbitPhase = 0;
+      padRotReturn = false;
+    }
   } else {
     float k = Math.min(1, PAD_ROT_EASE * dt);
     p3PadVelX += (wantX - p3PadVelX) * k;
@@ -532,15 +541,22 @@ void plxPadUpdate() {
   else if (padOrbitActive) { p3Orbit = 0; padOrbitActive = false; }
 }
 
+// ★2026-12-02 L2：向きを全部、正面に戻す（戻り切るまで面倒を見る）
+void padResetView() {
+  padRotReturn = true;
+  p3PadVelX = 0;
+  p3PadVelY = 0;
+  p3ResetView();                                  // □・波動拳・キューブそれぞれの回転・TILT・ORBIT
+  lcCC[LC_CC_KALEIDO_ROTATION] = 0;               // 画面の回転（CC#024 / 左スティック左右）も止めて元の角度へ
+  padKaleidoReturn = true;
+  padRotActive = false;
+  padOrbitActive = false;
+}
+
 void padAction(int b) {
   println("[PAD] " + PAD_BTN_NAMES[b]);
   if (b == PB_CRS) startPad14Ripple(100);            // × 波紋（全画面の中心）
-  else if (b == PB_L2) {                             // L2 パネルの向きを元に戻す（2026-12-01 ○ と入れ替え）
-    padRotReturn = true;
-    p3PadVelX = 0;
-    p3PadVelY = 0;
-    p3ResetView(); // ★□ で回した分と、キューブそれぞれの回転も戻す
-  }
+  else if (b == PB_L2) padResetView();               // L2 パネルの向きを元に戻す（2026-12-01 ○ と入れ替え）
   else if (b == PB_SQR) {                            // □ 90度くるっと（止めていた回転もまた回り出す）
     int t = millis();
     if (t - padQcfRight < PAD_CMD_MS) p3SuperSpin(1);        // 波動拳（↓ ↘ → + □）

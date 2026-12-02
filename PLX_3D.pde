@@ -73,12 +73,13 @@ void plx3dUpdate() {
 
   // 角度はなめらかに追いかける
   p3TiltNow += (p3Tilt * P3_TILT_MAX - p3TiltNow) * 0.08;
+  if (p3Tilt == 0 && Math.abs(p3TiltNow) < 0.0005) p3TiltNow = 0; // ★2026-12-02 ぴったり 0 に止める
   if (p3Orbit > 0.001) {
     p3OrbitPhase += p3Orbit * 0.02;
     float target = (float)Math.sin(p3OrbitPhase) * P3_ORBIT_MAX;
     p3OrbitAngle += (target - p3OrbitAngle) * 0.08;
   } else {
-    p3OrbitAngle *= 0.94; // 正面へ戻る
+    p3OrbitAngle *= padRotReturn ? 0.85 : 0.94; // 正面へ戻る（L2 の時は少し早く）
     if (Math.abs(p3OrbitAngle) < 0.0005) { p3OrbitAngle = 0; p3OrbitPhase = 0; }
   }
 
@@ -103,7 +104,10 @@ void plx3dReset() {
   p3PadVelX = 0; p3PadVelY = 0;
   p3CubeCount = 0;
   p3TurnX = p3TurnY = p3TurnTX = p3TurnTY = 0;
-  p3SpinOn = true; p3SpinAmt = 1; p3CubeSpin = 0;
+  // ★2026-12-02 起動時・リセット後は回転を止めた状態から（十字キーか □ でまた回り出す）
+  p3SpinOn = false; p3SpinAmt = 0; p3CubeSpin = 0;
+  p3TurnCount = 0;
+  padRotReturn = false;
   p3JumpStart = -100000;
   for (int i = 0; i < p3CubeZ.length; i++) { p3CubeZ[i] = 0; p3CubeV[i] = 0; }
   p3AnyMoving = false;
@@ -482,12 +486,19 @@ void p3TurnUpdate() {
 }
 
 // ★向きのリセット（PS2 の L2）：□ で回した分も、近い方から元の向きへ。キューブそれぞれの回転も正面にそろえる
+// ★2026-12-02 TILT（CC#031）・ORBIT（CC#036）で傾けた分も 0 に戻す（ノブをまた回すと、その値が効く）
 void p3ResetView() {
   p3TurnTX = Math.round(p3TurnX / TWO_PI) * TWO_PI;
   p3TurnTY = Math.round(p3TurnY / TWO_PI) * TWO_PI;
   if (p3TurnTX < 0.001f && p3TurnTX > -0.001f) p3TurnTX = 0;
   if (p3TurnTY < 0.001f && p3TurnTY > -0.001f) p3TurnTY = 0;
+  p3TurnCount = 0;
   p3SpinOn = false;
+  p3Tilt = 0;
+  p3Orbit = 0;
+  // ノブの今の位置を覚えておく（ノブを回すまでは 0 のまま）
+  if (lcCCReceived[P3_CC_TILT]) p3LastKnob[0] = lcCC[P3_CC_TILT];
+  if (lcCCReceived[P3_CC_ORBIT]) p3LastKnob[3] = lcCC[P3_CC_ORBIT];
 }
 
 // キューブが多い時は、ずらす時間を短くする（ウェーブ全体が長くなりすぎないように）

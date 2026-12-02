@@ -3200,14 +3200,15 @@ void updateLCControls() {
     kaleidoRotSpeed = pow(rv, 2.0) * KALEIDO_MAX_ROT_SPEED;
   }
   if (rv > 0.001) {
+    padKaleidoReturn = false;
     kaleidoRotation += kaleidoRotSpeed;
     if (kaleidoRotation > TWO_PI) kaleidoRotation -= TWO_PI;
   } else {
     // ★ノブ 0：角度 0（元の向き）へ、近い方向から なめらかに戻る
     kaleidoRotSpeed = 0;
     if (kaleidoRotation > PI) kaleidoRotation -= TWO_PI;
-    kaleidoRotation = lerp(kaleidoRotation, 0, KNOB_ROT_RETURN_EASE);
-    if (abs(kaleidoRotation) < 0.0005) kaleidoRotation = 0;
+    kaleidoRotation = lerp(kaleidoRotation, 0, padKaleidoReturn ? 0.12 : KNOB_ROT_RETURN_EASE); // ★2026-12-02 L2 の時は早く戻す
+    if (abs(kaleidoRotation) < 0.0005) { kaleidoRotation = 0; padKaleidoReturn = false; }
   }
 
   // ★CC#025 カレイド中心点の円運動（0=真ん中で停止 / 回すほど速い。pow2で低速を細かく）
