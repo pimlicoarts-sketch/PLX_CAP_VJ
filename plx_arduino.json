@@ -1,0 +1,13 @@
+{
+  "holdMs": 60,
+  "leds": [
+    "SNARE",
+    "SNARE",
+    "CLAP",
+    "HAT",
+    "OPEN",
+    "TOM",
+    "BASS"
+  ],
+  "on": true
+}

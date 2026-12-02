@@ -1,0 +1,57 @@
+{
+  "gridEvery": 4,
+  "volume": 0.3928571343421936,
+  "output": "ONE_PLANET_UNDER_GOD",
+  "input": "BlackHole 2ch",
+  "sounds": {
+    "BASS": {
+      "sens": 0.6399999856948853,
+      "action": "OFF",
+      "every": 1,
+      "push": false
+    },
+    "TOM": {
+      "sens": 0.4399999976158142,
+      "action": "OFF",
+      "every": 1,
+      "push": false
+    },
+    "KICK": {
+      "sens": 1,
+      "action": "RIPPLE CENTER",
+      "every": 1,
+      "push": false
+    },
+    "CLAP": {
+      "sens": 0.47740116715431213,
+      "action": "OFF",
+      "every": 1,
+      "push": false
+    },
+    "HAT": {
+      "sens": 0,
+      "action": "OFF",
+      "every": 1,
+      "push": false
+    },
+    "SNARE": {
+      "sens": 0.4679849147796631,
+      "action": "RIPPLE QUAD",
+      "every": 1,
+      "push": false
+    },
+    "OPEN": {
+      "sens": 0.3400000035762787,
+      "action": "OFF",
+      "every": 1,
+      "push": false
+    }
+  },
+  "monitor": true,
+  "version": 2,
+  "bpmAuto": true,
+  "gridShuffle": false,
+  "on": true,
+  "gain": 10,
+  "colorHold": 8
+}
