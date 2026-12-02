@@ -510,7 +510,11 @@ void plxPadUpdate() {
   if (dn[PB_RIGHT] != dn[PB_LEFT]) wantY = (dn[PB_RIGHT] ? 1 : -1) * PAD_ROT_SPEED;
   else wantY = Math.signum(p3PadVelY) * PAD_ROT_SPEED * PAD_ROT_DRIFT;
   // ○ で戻している間：十字キーを押すまで、近い方向からなめらかに 0 へ
-  if (dn[PB_UP] || dn[PB_DOWN] || dn[PB_LEFT] || dn[PB_RIGHT]) { padRotReturn = false; p3SpinOn = true; } // 十字キーでまた回り出す
+  if (dn[PB_UP] || dn[PB_DOWN] || dn[PB_LEFT] || dn[PB_RIGHT]) {
+    if (padRotReturn) padLog("RETURN CANCEL (d-pad)");
+    padRotReturn = false; p3SpinOn = true; // 十字キーでまた回り出す
+  }
+  if (padRotReturn && nowMs - padLogLast > 500) { padLogLast = nowMs; padLog("returning"); }
   if (padRotReturn) {
     float e = Math.min(1, PAD_RETURN_EASE * dt);
     p3PadRotX -= p3PadRotX * e;
@@ -524,6 +528,7 @@ void plxPadUpdate() {
         && p3TurnTX == 0 && p3TurnTY == 0 && Math.abs(p3OrbitAngle) < 0.0005f && Math.abs(p3TiltNow) < 0.0005f) {
       p3TiltNow = 0; p3OrbitAngle = 0; p3OrbitPhase = 0;
       padRotReturn = false;
+      padLog("RETURN DONE");
     }
   } else {
     float k = Math.min(1, PAD_ROT_EASE * dt);
@@ -546,6 +551,28 @@ void plxPadUpdate() {
   else if (padOrbitActive) { p3Orbit = 0; padOrbitActive = false; }
 }
 
+// ★2026-12-02 調べる用の記録（PLX_CAP_VJ フォルダの plx_pad_log.txt）。向きが戻らない原因を確かめるため
+final boolean PAD_LOG = true;
+int padLogLast = 0;
+void padLog(String what) {
+  if (!PAD_LOG) return;
+  try {
+    String line = nf(hour(), 2) + ":" + nf(minute(), 2) + ":" + nf(second(), 2) + " " + what
+      + " | padRot " + nf(p3PadRotX, 0, 3) + "," + nf(p3PadRotY, 0, 3)
+      + " vel " + nf(p3PadVelX, 0, 3) + "," + nf(p3PadVelY, 0, 3)
+      + " turn " + nf(p3TurnX, 0, 3) + "," + nf(p3TurnY, 0, 3) + " -> " + nf(p3TurnTX, 0, 3) + "," + nf(p3TurnTY, 0, 3)
+      + " tilt " + nf(p3TiltNow, 0, 3) + " orbit " + nf(p3Orbit, 0, 3) + "/" + nf(p3OrbitAngle, 0, 3)
+      + " kRot " + nf(kaleidoRotation, 0, 3)
+      + " return " + padRotReturn
+      + " dn " + (plxPad.down[PB_UP] ? "U" : "") + (plxPad.down[PB_DOWN] ? "D" : "") + (plxPad.down[PB_LEFT] ? "L" : "") + (plxPad.down[PB_RIGHT] ? "R" : "")
+      + " stick " + nf(plxPad.lx, 0, 2) + "," + nf(plxPad.ly, 0, 2) + "," + nf(plxPad.rx, 0, 2) + "," + nf(plxPad.ry, 0, 2)
+      + " cubes " + p3CubeCount + " 3D " + plx3dActive();
+    java.io.FileWriter fw = new java.io.FileWriter(sketchPath("plx_pad_log.txt"), true);
+    fw.write(line + "\n");
+    fw.close();
+  } catch (Exception e) { }
+}
+
 // ★2026-12-02 L2：向きを全部、正面に戻す（戻り切るまで面倒を見る）
 void padResetView() {
   padRotReturn = true;
@@ -560,6 +587,7 @@ void padResetView() {
 
 void padAction(int b) {
   println("[PAD] " + PAD_BTN_NAMES[b]);
+  padLog("PRESS " + PAD_BTN_NAMES[b]);
   if (b == PB_CRS) startPad14Ripple(100);            // × 波紋（全画面の中心）
   else if (b == PB_L2) padResetView();               // L2 パネルの向きを元に戻す（2026-12-01 ○ と入れ替え）
   else if (b == PB_SQR) {                            // □ 90度くるっと（止めていた回転もまた回り出す）
