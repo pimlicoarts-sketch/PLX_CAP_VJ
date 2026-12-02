@@ -48,6 +48,7 @@ int p3CubeLastMs = 0;
 float p3PadRotX = 0, p3PadRotY = 0; // ★2026-12-01 PS2 の十字キーで回す角度（ラジアン。縦 = X 軸 / 横 = Y 軸。360度回る）
 float p3Tilt = 0, p3Depth = 0, p3Fog = 0, p3Orbit = 0; // 0〜1（ノブとスライダーで同じ値を動かす）
 float[] p3LastKnob = { -1, -1, -1, -1 };
+boolean[] p3KnobHold = new boolean[4];
 float p3TiltNow = 0, p3OrbitAngle = 0, p3OrbitPhase = 0;
 boolean p3AnyMoving = false;
 
@@ -64,6 +65,9 @@ void plx3dUpdate() {
     if (!lcCCReceived[ccs[k]]) continue;
     float v = lcCC[ccs[k]];
     if (Math.abs(v - p3LastKnob[k]) < 0.004) continue; // ノブを回した時だけ（スライダーで変えた値を上書きしない）
+    // ★2026-12-02 L2 のあとは、ノブをはっきり回すまで効かせない（ノブの小さなゆれで傾きが戻ってこないように）
+    if (p3KnobHold[k] && Math.abs(v - p3LastKnob[k]) < 0.03) continue;
+    p3KnobHold[k] = false;
     p3LastKnob[k] = v;
     if (k == 0) p3Tilt = v;
     else if (k == 1) p3Depth = v;
@@ -79,7 +83,7 @@ void plx3dUpdate() {
     float target = (float)Math.sin(p3OrbitPhase) * P3_ORBIT_MAX;
     p3OrbitAngle += (target - p3OrbitAngle) * 0.08;
   } else {
-    p3OrbitAngle *= padRotReturn ? 0.85 : 0.94; // 正面へ戻る（L2 の時は少し早く）
+    p3OrbitAngle *= 0.94; // 正面へ戻る
     if (Math.abs(p3OrbitAngle) < 0.0005) { p3OrbitAngle = 0; p3OrbitPhase = 0; }
   }
 
@@ -497,8 +501,8 @@ void p3ResetView() {
   p3Tilt = 0;
   p3Orbit = 0;
   // ノブの今の位置を覚えておく（ノブを回すまでは 0 のまま）
-  if (lcCCReceived[P3_CC_TILT]) p3LastKnob[0] = lcCC[P3_CC_TILT];
-  if (lcCCReceived[P3_CC_ORBIT]) p3LastKnob[3] = lcCC[P3_CC_ORBIT];
+  if (lcCCReceived[P3_CC_TILT]) { p3LastKnob[0] = lcCC[P3_CC_TILT]; p3KnobHold[0] = true; }
+  if (lcCCReceived[P3_CC_ORBIT]) { p3LastKnob[3] = lcCC[P3_CC_ORBIT]; p3KnobHold[3] = true; }
 }
 
 // キューブが多い時は、ずらす時間を短くする（ウェーブ全体が長くなりすぎないように）

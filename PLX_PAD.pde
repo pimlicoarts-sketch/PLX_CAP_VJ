@@ -36,7 +36,7 @@
 //   クラスは com.sun.jna.… と名前を全部書いて使う。JNA は Video ライブラリに入っているものを使う（code/jna.jar は不要）
 
 final String PAD_FILE = "plx_pad.json";
-final float PAD_DEADZONE = 0.18;      // ★スティックの遊び（これより小さい傾きは 0）
+final float PAD_DEADZONE = 0.30;      // ★スティックの遊び（これより小さい傾きは 0）。2026-12-02 0.18 → 0.30（右スティックが離しても少し倒れたままで、ORBIT がかかり続けていた）
 final float PAD_STICK_FULL = 0.85;    // ★これだけ倒せば「倒しきり」にする（アダプターによっては端まで届かないので）
                                       //   ZOOM の一番下・一番上が CC#012 の一番下（4分の1）・一番上（4倍）と同じになる
 final float PAD_ROT_SPEED = 1.6;      // ★十字キーでパネルを回す速さ（ラジアン/秒。1.6 で約4秒で1回転）
@@ -509,28 +509,34 @@ void plxPadUpdate() {
   else wantX = Math.signum(p3PadVelX) * PAD_ROT_SPEED * PAD_ROT_DRIFT;
   if (dn[PB_RIGHT] != dn[PB_LEFT]) wantY = (dn[PB_RIGHT] ? 1 : -1) * PAD_ROT_SPEED;
   else wantY = Math.signum(p3PadVelY) * PAD_ROT_SPEED * PAD_ROT_DRIFT;
-  // ○ で戻している間：十字キーを押すまで、近い方向からなめらかに 0 へ
-  if (dn[PB_UP] || dn[PB_DOWN] || dn[PB_LEFT] || dn[PB_RIGHT]) {
-    if (padRotReturn) padLog("RETURN CANCEL (d-pad)");
-    padRotReturn = false; p3SpinOn = true; // 十字キーでまた回り出す
-  }
-  if (padRotReturn && nowMs - padLogLast > 500) { padLogLast = nowMs; padLog("returning"); }
+  // ★2026-12-02 L2：決まった時間（PAD_RESET_MS）で、押した時の角度から正面（0）へまっすぐ戻す
+  //   戻している間は、十字キー・ノブ・スティック・□ などの回転を全部上書きするので、途中で止まらない
   if (padRotReturn) {
-    float e = Math.min(1, PAD_RETURN_EASE * dt);
-    p3PadRotX -= p3PadRotX * e;
-    p3PadRotY -= p3PadRotY * e;
-    p3PadVelX = 0;
-    p3PadVelY = 0;
-    if (Math.abs(p3PadRotX) < 0.002f) p3PadRotX = 0;
-    if (Math.abs(p3PadRotY) < 0.002f) p3PadRotY = 0;
-    // ★2026-12-02 全部が正面に戻り切るまで続ける（十字キーの分だけ先に終わって、ほかが残らないように）
-    if (p3PadRotX == 0 && p3PadRotY == 0 && p3TurnX == p3TurnTX && p3TurnY == p3TurnTY
-        && p3TurnTX == 0 && p3TurnTY == 0 && Math.abs(p3OrbitAngle) < 0.0005f && Math.abs(p3TiltNow) < 0.0005f) {
-      p3TiltNow = 0; p3OrbitAngle = 0; p3OrbitPhase = 0;
+    float t = constrain((nowMs - padResetStart) / (float)PAD_RESET_MS, 0, 1);
+    float f = 1 - t * t * (3 - 2 * t);           // 残り（1 → 0。なめらかに）
+    p3PadRotX = rsPadX * f;  p3PadRotY = rsPadY * f;
+    p3TurnX = p3TurnTX = rsTurnX * f;
+    p3TurnY = p3TurnTY = rsTurnY * f;
+    p3TiltNow = rsTilt * f;
+    p3OrbitAngle = rsOrbit * f; p3OrbitPhase = 0;
+    kaleidoRotation = rsKRot * f;
+    p3SpinAmt = rsSpin * f; p3SpinOn = false;
+    p3PadVelX = 0; p3PadVelY = 0;
+    p3Tilt = 0; p3Orbit = 0;
+    lcCC[LC_CC_KALEIDO_ROTATION] = 0;
+    if (nowMs - padLogLast > 200) { padLogLast = nowMs; padLog("returning"); }
+    if (t >= 1) {
+      p3PadRotX = p3PadRotY = 0;
+      p3TurnX = p3TurnY = p3TurnTX = p3TurnTY = 0;
+      p3TiltNow = 0; p3OrbitAngle = 0; kaleidoRotation = 0;
+      p3SpinAmt = 0; p3CubeSpin = 0;
       padRotReturn = false;
       padLog("RETURN DONE");
     }
   } else {
+    if (dn[PB_UP] || dn[PB_DOWN] || dn[PB_LEFT] || dn[PB_RIGHT]) p3SpinOn = true; // 十字キーでまた回り出す
+  }
+  if (!padRotReturn) {
     float k = Math.min(1, PAD_ROT_EASE * dt);
     p3PadVelX += (wantX - p3PadVelX) * k;
     p3PadVelY += (wantY - p3PadVelY) * k;
@@ -574,7 +580,22 @@ void padLog(String what) {
 }
 
 // ★2026-12-02 L2：向きを全部、正面に戻す（戻り切るまで面倒を見る）
+final int PAD_RESET_MS = 500;           // ★L2 で正面に戻る時間（ミリ秒）
+int padResetStart = 0;
+float rsPadX, rsPadY, rsTurnX, rsTurnY, rsTilt, rsOrbit, rsKRot, rsSpin; // L2 を押した時の角度
+
+// 一番近い「正面と同じ向き」からのずれ（-PI〜PI）
+float padNear0(float a) {
+  return a - (float)(Math.floor(a / TWO_PI + 0.5) * TWO_PI);
+}
+
 void padResetView() {
+  padResetStart = millis();
+  rsPadX = padNear0(p3PadRotX);  rsPadY = padNear0(p3PadRotY);
+  rsTurnX = padNear0(p3TurnX);   rsTurnY = padNear0(p3TurnY);
+  rsTilt = p3TiltNow;            rsOrbit = p3OrbitAngle;
+  rsKRot = padNear0(kaleidoRotation);
+  rsSpin = p3SpinAmt;
   padRotReturn = true;
   p3PadVelX = 0;
   p3PadVelY = 0;
