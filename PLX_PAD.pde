@@ -36,7 +36,8 @@
 //   クラスは com.sun.jna.… と名前を全部書いて使う。JNA は Video ライブラリに入っているものを使う（code/jna.jar は不要）
 
 final String PAD_FILE = "plx_pad.json";
-final float PAD_DEADZONE = 0.30;      // ★スティックの遊び（これより小さい傾きは 0）。2026-12-02 0.18 → 0.30（右スティックが離しても少し倒れたままで、ORBIT がかかり続けていた）
+final float PAD_DEADZONE = 0.30;      // ★左スティックの遊び（これより小さい傾きは 0）
+final float PAD_DEADZONE_R = 0.55;    // ★右スティックの遊び。2026-12-02 このコントローラーの右スティックは離しても 3割ほど倒れたままになるので広く（しっかり倒した時だけ ORBIT・FOG が効く）
 final float PAD_STICK_FULL = 0.85;    // ★これだけ倒せば「倒しきり」にする（アダプターによっては端まで届かないので）
                                       //   ZOOM の一番下・一番上が CC#012 の一番下（4分の1）・一番上（4倍）と同じになる
 final float PAD_ROT_SPEED = 1.6;      // ★十字キーでパネルを回す速さ（ラジアン/秒。1.6 で約4秒で1回転）
@@ -332,13 +333,14 @@ class PlxPad {
     return (int) v;
   }
 
-  float axis(PadElem a) {
+  float axis(PadElem a) { return axis(a, PAD_DEADZONE); }
+  float axis(PadElem a, float dz) {
     if (a == null || a.max <= a.min || !a.seen) return 0;
     float v = (a.value - a.min) / (float)(a.max - a.min) * 2 - 1;
-    if (Math.abs(v) < PAD_DEADZONE) { a.armed = true; return 0; }
+    if (Math.abs(v) < dz) { a.armed = true; return 0; }
     if (!a.armed) return 0; // ★起動時・挿した時に倒れたままの値が来ても、真ん中に戻るまでは無視
     // 遊びから PAD_STICK_FULL までを 0〜1 に（それより倒すと 1 のまま）
-    return Math.signum(v) * Math.min(1, (Math.abs(v) - PAD_DEADZONE) / (PAD_STICK_FULL - PAD_DEADZONE));
+    return Math.signum(v) * Math.min(1, (Math.abs(v) - dz) / Math.max(0.05f, PAD_STICK_FULL - dz));
   }
 
   boolean bound(int b) {
@@ -367,8 +369,8 @@ class PlxPad {
     // スティック（左 = X / Y、右 = Z / Rz か Rx / Ry）
     lx = axis(axX);
     ly = axis(axY);
-    rx = axis(axZ != null ? axZ : axRx);
-    ry = axis(axRz != null ? axRz : axRy);
+    rx = axis(axZ != null ? axZ : axRx, PAD_DEADZONE_R);
+    ry = axis(axRz != null ? axRz : axRy, PAD_DEADZONE_R);
 
     if (learnStep >= 0) { learnPoll(); return; }
     for (int b = 0; b < PAD_BTN_COUNT; b++) {
