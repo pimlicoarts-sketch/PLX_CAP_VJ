@@ -107,6 +107,7 @@ class PadElem {
   long min, max;
   long value;
   boolean seen = false; // ★本当の値を1回でも読めたか（読めるまではスティックを真ん中として扱う）
+  boolean armed = false; // ★2026-12-02 一度真ん中に戻ったのを確かめてから効かせる（起動時に勝手に回らないように）
 }
 
 class PlxPad {
@@ -121,6 +122,7 @@ class PlxPad {
 
   java.util.concurrent.ConcurrentLinkedQueue<Integer> events = new java.util.concurrent.ConcurrentLinkedQueue<Integer>();
   boolean[] down = new boolean[PAD_BTN_COUNT];
+  boolean[] ready = new boolean[PAD_BTN_COUNT]; // ★2026-12-02 一度離れたのを確かめたボタンだけ効かせる（起動時に押しっぱなし扱いで回らないように）
   // ボタンのつながり："B:cookie" / "H:cookie:方向(0=↑ 2=→ 4=↓ 6=←)"
   String[] binds = new String[PAD_BTN_COUNT];
   String deviceKey = "";
@@ -298,7 +300,7 @@ class PlxPad {
     elemArray = null;
     connected = false;
     lx = ly = rx = ry = 0;
-    for (int i = 0; i < PAD_BTN_COUNT; i++) down[i] = false;
+    for (int i = 0; i < PAD_BTN_COUNT; i++) { down[i] = false; ready[i] = false; }
     status = st;
     learnStep = -1;
   }
@@ -333,7 +335,8 @@ class PlxPad {
   float axis(PadElem a) {
     if (a == null || a.max <= a.min || !a.seen) return 0;
     float v = (a.value - a.min) / (float)(a.max - a.min) * 2 - 1;
-    if (Math.abs(v) < PAD_DEADZONE) return 0;
+    if (Math.abs(v) < PAD_DEADZONE) { a.armed = true; return 0; }
+    if (!a.armed) return 0; // ★起動時・挿した時に倒れたままの値が来ても、真ん中に戻るまでは無視
     // 遊びから PAD_STICK_FULL までを 0〜1 に（それより倒すと 1 のまま）
     return Math.signum(v) * Math.min(1, (Math.abs(v) - PAD_DEADZONE) / (PAD_STICK_FULL - PAD_DEADZONE));
   }
@@ -370,6 +373,8 @@ class PlxPad {
     if (learnStep >= 0) { learnPoll(); return; }
     for (int b = 0; b < PAD_BTN_COUNT; b++) {
       boolean now = bound(b);
+      if (!now) ready[b] = true;
+      if (!ready[b]) now = false;
       if (now && !down[b]) {
         events.add(b);
         lastPressed = b;

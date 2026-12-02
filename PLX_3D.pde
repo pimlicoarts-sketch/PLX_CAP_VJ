@@ -42,8 +42,8 @@ final float P3_CUBE_SPIN = 0.35;     // ★キューブがそれぞれゆっく�
 float p3CubeSpin = 0;
 // ★2026-12-01 向きのリセット（PS2 の L2）：キューブそれぞれの回転も正面にそろえて止める
 //   十字キーか □ を押すと、また回り出す
-boolean p3SpinOn = true;
-float p3SpinAmt = 1;   // それぞれの回転のかかり具合（0 = 全部正面）
+boolean p3SpinOn = false; // ★2026-12-02 起動時は止めておく
+float p3SpinAmt = 0;   // それぞれの回転のかかり具合（0 = 全部正面）
 int p3CubeLastMs = 0;
 float p3PadRotX = 0, p3PadRotY = 0; // ★2026-12-01 PS2 の十字キーで回す角度（ラジアン。縦 = X 軸 / 横 = Y 軸。360度回る）
 float p3Tilt = 0, p3Depth = 0, p3Fog = 0, p3Orbit = 0; // 0〜1（ノブとスライダーで同じ値を動かす）

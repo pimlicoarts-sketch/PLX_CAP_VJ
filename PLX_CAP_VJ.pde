@@ -2208,6 +2208,7 @@ void updateLoading() {
     // 読み込み中にたまったビートをまとめて処理しないよう、ここで基準時刻をリセット
     lastBeatMillis = millis();
     appReady = true;
+    plx3dReset(); // ★2026-12-02 起動時も R・START と同じ「回転が止まった」状態から始める
     println("✅ 準備完了");
   }
 }
