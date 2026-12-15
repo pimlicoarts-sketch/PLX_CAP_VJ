@@ -243,6 +243,7 @@ class PlxArduino {
 // draw() のたび（plxSoundUpdate の中）。最初の1回で通信のスレッドを始める
 void plxArduinoUpdate() {
   plxArduino.start();
+  plxWifiUpdate(); // ★PLX_WIFI 7×7 LED 基板（Wi-Fi）にも同じ光り方を送る
 }
 
 // 音が聞こえた瞬間（PLX_SOUND の分析スレッドから）。kind = SK_KICK など
