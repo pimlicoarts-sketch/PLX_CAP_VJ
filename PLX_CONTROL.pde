@@ -412,8 +412,10 @@ class PlxControl extends PApplet {
     button(btnArd(), ardOn ? "ON" : "OFF", ardOn, GREEN);
     // 状態
     String st = ardOn ? plxArduino.status : "OFF";
+    // ★PLX_WIFI 7×7 基板が Wi-Fi で見つかっていればそれを表示（USB の Arduino もつながっていれば + USB）
+    if (ardOn && plxWifi.connected) st = "WiFi " + plxWifi.boardIp + (plxArduino.connected ? " + USB" : "");
     textFont(fS);
-    fill(!ardOn ? DIM : (plxArduino.connected ? GREEN : 0xFFFFC040));
+    fill(!ardOn ? DIM : ((plxArduino.connected || plxWifi.connected) ? GREEN : 0xFFFFC040));
     float sx = btnArd()[0] + btnArd()[2] + 8, sw = btnTest()[0] - 8 - sx;
     while (textWidth(st) > sw && st.length() > 3) st = st.substring(0, st.length() - 1);
     textAlign(LEFT, CENTER);
@@ -427,7 +429,7 @@ class PlxControl extends PApplet {
     text(ledHoldMs + " ms", holdX() + 46, ay);
     stepButton(holdX() + 72, ay, "+");
     // LED 1〜7
-    int lit = plxArduino.shownMask;
+    int lit = plxArduino.shownMask | plxWifi.shownMask; // ★PLX_WIFI
     for (int i = 0; i < LED_COUNT; i++) {
       float[] r = btnLed(i);
       boolean on = (lit & (1 << i)) != 0;
